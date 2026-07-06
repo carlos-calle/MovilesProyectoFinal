@@ -1,0 +1,48 @@
+{
+  "simulation": {
+    "duration_ms": 1200,
+    "ue_per_gnb": 6,
+    "center_frequency_ghz": 3.5,
+    "total_bandwidth_mhz": 100,
+    "tx_power_dbm": 35,
+    "urllc_packet_bytes": 100,
+    "embb_packet_bytes": 1252,
+    "urllc_packets_per_second": 6000,
+    "embb_packets_per_second": [4000, 8000, 12000],
+    "runs": [1, 2, 3]
+  },
+  "configurations": [
+    {
+      "name": "shared_mu1",
+      "mode": "shared",
+      "urllc_share_percent": 100,
+      "urllc_numerology": 1,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_20_80",
+      "mode": "split",
+      "urllc_share_percent": 20,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_30_70",
+      "mode": "split",
+      "urllc_share_percent": 30,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_40_60",
+      "mode": "split",
+      "urllc_share_percent": 40,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    }
+  ],
+  "optimization": {
+    "max_urllc_p99_delay_ms": 5.0,
+    "min_urllc_delivery_ratio": 0.99
+  }
+}

@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 5G-LENA/ns-3 se descarga y compila localmente.
+external/ns-3-dev/
+
+# Resultados reproducibles de las campanas.
+results/raw/
+results/processed/*.csv
+results/figures/*.png
+results/smoke/
