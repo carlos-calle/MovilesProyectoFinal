@@ -7,10 +7,12 @@ import csv
 import json
 import os
 import subprocess
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
 from .parser import aggregate_service, parse_flow_file
+from .stats import describe_mean
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,11 +38,12 @@ def build_command(sim: dict[str, Any], config: dict[str, Any], load: int, run: i
 
     values: dict[str, Any] = {
         "simTime": f'{sim["duration_ms"]}ms',
-        "ueNumPergNb": sim["ue_per_gnb"],
+        "ueNumPergNb": config.get("ue_per_gnb", sim["ue_per_gnb"]),
         "packetSizeUll": sim["urllc_packet_bytes"],
         "packetSizeBe": sim["embb_packet_bytes"],
         "lambdaUll": sim["urllc_packets_per_second"],
         "lambdaBe": load,
+        "urllcFiveQi": config.get("urllc_five_qi", 80),
         "doubleOperationalBand": 0 if config["mode"] == "shared" else 1,
         "centralFrequencyBand1": int(center1),
         "bandwidthBand1": int(first_hz),
@@ -62,15 +65,22 @@ def write_rows(path: Path, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
 
 def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    import statistics
-
-    keys = ("configuration", "mode", "urllc_share_percent", "embb_load_pps", "service")
+    keys = (
+        "configuration",
+        "study",
+        "mode",
+        "urllc_share_percent",
+        "urllc_five_qi",
+        "ue_per_gnb",
+        "embb_load_pps",
+        "service",
+    )
     grouped: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for row in rows:
         grouped.setdefault(tuple(row[key] for key in keys), []).append(row)
@@ -90,10 +100,29 @@ def summarize(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "deadline_5ms_ratio",
         ):
             values = [float(sample[metric]) for sample in samples]
-            record[f"{metric}_mean"] = statistics.fmean(values)
-            record[f"{metric}_std"] = statistics.stdev(values) if len(values) > 1 else 0.0
+            ratio = metric in ("delivery_ratio", "deadline_5ms_ratio")
+            statistics = describe_mean(values, upper_bound=1.0 if ratio else None)
+            for statistic, value in statistics.items():
+                record[f"{metric}_{statistic}"] = value
         output.append(record)
     return output
+
+
+def execute_simulation(ns3_dir: Path, command: str, out: Path, run_name: str) -> str:
+    """Ejecuta un punto ya compilado y conserva su salida de consola."""
+
+    completed = subprocess.run(
+        ["./ns3", "run", "--no-build", "-j", "1", command],
+        cwd=ns3_dir,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        check=False,
+    )
+    (out / "console.log").write_text(completed.stdout, encoding="utf-8")
+    if completed.returncode:
+        raise RuntimeError(f"Fallo {run_name}; revise {out / 'console.log'}")
+    return run_name
 
 
 def main() -> None:
@@ -111,7 +140,15 @@ def main() -> None:
         action="store_true",
         help="Reutiliza salidas completas que ya existen",
     )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="Cantidad de simulaciones independientes en paralelo",
+    )
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error("--jobs debe ser mayor o igual que 1")
 
     campaign = json.loads(args.config.read_text(encoding="utf-8"))
     sim = campaign["simulation"]
@@ -119,11 +156,17 @@ def main() -> None:
     if not (ns3_dir / "ns3").exists():
         raise SystemExit("Primero ejecute ./scripts/bootstrap_5g_lena.sh")
 
-    rows: list[dict[str, Any]] = []
+    experiments: list[dict[str, Any]] = []
     count = 0
     for config in campaign["configurations"]:
-        for load in sim["embb_packets_per_second"]:
-            runs = sim["runs"][: args.runs_per_point] if args.runs_per_point else sim["runs"]
+        loads = config.get("embb_packets_per_second", sim["embb_packets_per_second"])
+        for load in loads:
+            configured_runs = config.get("runs", sim["runs"])
+            runs = (
+                configured_runs[: args.runs_per_point]
+                if args.runs_per_point
+                else configured_runs
+            )
             for run in runs:
                 count += 1
                 if args.limit and count > args.limit:
@@ -133,45 +176,73 @@ def main() -> None:
                 out.mkdir(parents=True, exist_ok=True)
                 command = build_command(sim, config, load, run, out)
                 print(f"[{count}] {command}")
-                if args.dry_run:
-                    continue
-                complete_output = (out / "flows.txt").exists() and (out / "flows.txt.xml").exists()
-                if not (args.resume and complete_output):
-                    completed = subprocess.run(
-                        ["./ns3", "run", "-j", "1", command],
-                        cwd=ns3_dir,
-                        text=True,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        check=False,
-                    )
-                    (out / "console.log").write_text(completed.stdout, encoding="utf-8")
-                    if completed.returncode:
-                        raise RuntimeError(f"Fallo {run_name}; revise {out / 'console.log'}")
-                flows = parse_flow_file(out / "flows.txt", out / "flows.txt.xml")
-                for service in ("urllc", "embb"):
-                    record = aggregate_service(flows, service)
-                    record.update(
-                        {
-                            "configuration": config["name"],
-                            "mode": config["mode"],
-                            "urllc_share_percent": config["urllc_share_percent"],
-                            "urllc_numerology": config["urllc_numerology"],
-                            "embb_numerology": config["embb_numerology"],
-                            "embb_load_pps": load,
-                            "run": run,
-                        }
-                    )
-                    rows.append(record)
+                experiments.append(
+                    {
+                        "config": config,
+                        "load": load,
+                        "run": run,
+                        "run_name": run_name,
+                        "out": out,
+                        "command": command,
+                    }
+                )
             if args.limit and count >= args.limit:
                 break
         if args.limit and count >= args.limit:
             break
 
-    if not args.dry_run:
-        write_rows(ROOT / "results/processed/runs.csv", rows)
-        write_rows(ROOT / "results/processed/summary.csv", summarize(rows))
-        print(f"Resultados: {ROOT / 'results/processed/summary.csv'}")
+    if args.dry_run:
+        return
+
+    pending = []
+    for experiment in experiments:
+        out = experiment["out"]
+        complete_output = (out / "flows.txt").exists() and (out / "flows.txt.xml").exists()
+        if not (args.resume and complete_output):
+            pending.append(experiment)
+
+    if pending:
+        print(f"Ejecutando {len(pending)} simulaciones con {args.jobs} job(s)")
+        with ThreadPoolExecutor(max_workers=args.jobs) as executor:
+            futures = {
+                executor.submit(
+                    execute_simulation,
+                    ns3_dir,
+                    experiment["command"],
+                    experiment["out"],
+                    experiment["run_name"],
+                ): experiment
+                for experiment in pending
+            }
+            for future in as_completed(futures):
+                print(f"  completada: {future.result()}")
+
+    rows: list[dict[str, Any]] = []
+    for experiment in experiments:
+        config = experiment["config"]
+        out = experiment["out"]
+        flows = parse_flow_file(out / "flows.txt", out / "flows.txt.xml")
+        for service in ("urllc", "embb"):
+            record = aggregate_service(flows, service)
+            record.update(
+                {
+                    "configuration": config["name"],
+                    "study": config.get("study", "bwp_search"),
+                    "mode": config["mode"],
+                    "urllc_share_percent": config["urllc_share_percent"],
+                    "urllc_five_qi": config.get("urllc_five_qi", 80),
+                    "ue_per_gnb": config.get("ue_per_gnb", sim["ue_per_gnb"]),
+                    "urllc_numerology": config["urllc_numerology"],
+                    "embb_numerology": config["embb_numerology"],
+                    "embb_load_pps": experiment["load"],
+                    "run": experiment["run"],
+                }
+            )
+            rows.append(record)
+
+    write_rows(ROOT / "results/processed/runs.csv", rows)
+    write_rows(ROOT / "results/processed/summary.csv", summarize(rows))
+    print(f"Resultados: {ROOT / 'results/processed/summary.csv'}")
 
 
 if __name__ == "__main__":

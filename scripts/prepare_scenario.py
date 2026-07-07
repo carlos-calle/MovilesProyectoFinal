@@ -35,6 +35,66 @@ def prepare(ns3_dir: Path) -> Path:
         "NrQosFlow voiceFlow(NrQosFlow::NGBR_VIDEO_TCP_PREMIUM);",
         1,
     )
+    text = replace_checked(
+        text,
+        "    uint32_t lambdaBe = 10000;",
+        "    uint32_t lambdaBe = 10000;\n"
+        "    uint16_t urllcFiveQi = 80;",
+        1,
+    )
+    text = replace_checked(
+        text,
+        '    cmd.AddValue("simTime", "Simulation time", simTime);',
+        '    cmd.AddValue("urllcFiveQi",\n'
+        '                 "5QI for short-packet traffic (80 or 85)",\n'
+        "                 urllcFiveQi);\n"
+        '    cmd.AddValue("simTime", "Simulation time", simTime);',
+        1,
+    )
+    text = replace_checked(
+        text,
+        "    NS_ABORT_IF(centralFrequencyBand2 < 0.5e9 && centralFrequencyBand2 > 100e9);",
+        "    NS_ABORT_IF(centralFrequencyBand2 < 0.5e9 && centralFrequencyBand2 > 100e9);\n"
+        "    NS_ABORT_MSG_IF(urllcFiveQi != 80 && urllcFiveQi != 85,\n"
+        '                    "urllcFiveQi must be 80 (Non-GBR proxy) or 85 (Delay-Critical GBR)");',
+        1,
+    )
+    text = replace_checked(
+        text,
+        '    nrHelper->SetGnbBwpManagerAlgorithmAttribute("NGBR_LOW_LAT_EMBB",\n'
+        "                                                 UintegerValue(bwpIdForLowLat));",
+        '    nrHelper->SetGnbBwpManagerAlgorithmAttribute("NGBR_LOW_LAT_EMBB",\n'
+        "                                                 UintegerValue(bwpIdForLowLat));\n"
+        '    nrHelper->SetGnbBwpManagerAlgorithmAttribute("DGBR_ELECTRICITY",\n'
+        "                                                 UintegerValue(bwpIdForLowLat));",
+        1,
+    )
+    text = replace_checked(
+        text,
+        '    nrHelper->SetUeBwpManagerAlgorithmAttribute("NGBR_LOW_LAT_EMBB", UintegerValue(bwpIdForLowLat));',
+        '    nrHelper->SetUeBwpManagerAlgorithmAttribute("NGBR_LOW_LAT_EMBB", UintegerValue(bwpIdForLowLat));\n'
+        '    nrHelper->SetUeBwpManagerAlgorithmAttribute("DGBR_ELECTRICITY",\n'
+        "                                                UintegerValue(bwpIdForLowLat));",
+        1,
+    )
+    text = replace_checked(
+        text,
+        "    // The bearer that will carry low latency traffic\n"
+        "    NrQosFlow lowLatFlow(NrQosFlow::NGBR_LOW_LAT_EMBB);",
+        "    // The QoS profile is selectable to isolate the effect of standardized 5QI 85.\n"
+        "    NrGbrQosInformation urllcGbrInfo;\n"
+        "    // FlowMonitor accounts for the 20-byte IPv4 and 8-byte UDP headers.\n"
+        "    constexpr uint32_t ipv4UdpHeaderBytes = 28;\n"
+        "    const uint64_t urllcBitrate = static_cast<uint64_t>(lambdaULL) *\n"
+        "                                  (udpPacketSizeULL + ipv4UdpHeaderBytes) * 8;\n"
+        "    urllcGbrInfo.gbrDl = urllcBitrate;\n"
+        "    urllcGbrInfo.mbrDl = urllcBitrate;\n"
+        "    NrQosFlow lowLatFlow =\n"
+        "        urllcFiveQi == 85\n"
+        "            ? NrQosFlow(NrQosFlow::DGBR_ELECTRICITY, urllcGbrInfo)\n"
+        "            : NrQosFlow(NrQosFlow::NGBR_LOW_LAT_EMBB);",
+        1,
+    )
     text = text.replace(
         'NS_LOG_COMPONENT_DEFINE("CttcNrDemo");',
         'NS_LOG_COMPONENT_DEFINE("UrllcEmbbBwpExperiment");',
@@ -56,7 +116,7 @@ def prepare(ns3_dir: Path) -> Path:
     provenance = (
         "// GENERATED FILE - do not edit directly.\n"
         "// Base: official 5G-LENA cttc-nr-demo.cc (GPL-2.0-only).\n"
-        "// Project change: second flow uses the non-GBR eMBB video bearer.\n\n"
+        "// Project changes: eMBB bearer, selectable 5QI 80/85, and XML histograms.\n\n"
     )
     generated = provenance + text
     if not target.exists() or target.read_text(encoding="utf-8") != generated:

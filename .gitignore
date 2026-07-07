@@ -10,6 +10,5 @@ external/ns-3-dev/
 
 # Resultados reproducibles de las campanas.
 results/raw/
-results/processed/*.csv
-results/figures/*.png
 results/smoke/
+results/smoke_q85/

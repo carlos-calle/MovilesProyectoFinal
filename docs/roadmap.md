@@ -12,24 +12,33 @@
 
 ## Fase 2 — Calibracion experimental
 
-- [ ] Verificar que las cargas produzcan una region sin congestion, una de
+- [x] Verificar que las cargas produzcan una region sin congestion, una de
   transicion y una saturada.
-- [ ] Revisar modelos de trafico y SLA contra literatura/3GPP.
-- [ ] Aumentar el numero de corridas y calcular intervalos de confianza.
-- [ ] Confirmar que la comparacion mantiene constantes potencia, ancho de banda
+- [x] Revisar modelos de trafico y SLA contra literatura/3GPP; se documento que
+  5QI 80 es un proxy y no un perfil URLLC estricto.
+- [x] Ejecutar tres corridas de calibracion y calcular IC95 con t de Student.
+- [x] Ampliar baseline y 20/80 a diez corridas por punto para la validacion
+  final.
+- [x] Confirmar que la comparacion mantiene constantes potencia, ancho de banda
   total, topologia y canal.
 
 ## Fase 3 — Contribucion final
 
-- [ ] Incorporar busqueda automatica de particion y numerologia.
-- [ ] Comparar la configuracion recomendada contra el baseline compartido.
-- [ ] Medir la frontera de Pareto P99 URLLC/throughput eMBB.
-- [ ] Realizar analisis de sensibilidad a numero de UEs, carga y umbral SLA.
+- [x] Incorporar busqueda por malla de particion, seleccion automatica y
+  ablacion pareada de numerologia.
+- [x] Comparar la configuracion recomendada contra el baseline compartido.
+- [x] Medir la frontera de Pareto P99 URLLC/throughput eMBB.
+- [x] Realizar analisis de sensibilidad a numero de UEs y umbral SLA; la carga
+  ya se evalua en cuatro regiones.
+- [x] Repetir la comparacion con 5QI 85 Delay-Critical GBR y semillas
+  emparejadas.
+- [ ] Comparar TDMA Round-Robin con el scheduler QoS-aware de 5G-LENA.
 
 ## Fase 4 — Presentacion
 
-- [ ] Congelar configuracion final y regenerar todos los resultados.
-- [ ] Documentar supuestos, limitaciones y versiones.
-- [ ] Preparar graficas, diagrama de arquitectura y demostracion reproducible.
-- [ ] Ensayar respuestas sobre BWP, numerologia, QoS, FlowMonitor y modelo
+- [x] Congelar configuracion final y regenerar todos los resultados.
+- [x] Documentar supuestos, limitaciones y versiones.
+- [x] Preparar diagrama de arquitectura, guion de presentacion y demostracion
+  reproducible.
+- [x] Ensayar respuestas sobre BWP, numerologia, QoS, FlowMonitor y modelo
   3GPP TR 38.901.

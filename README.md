@@ -38,7 +38,8 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 pip install -e .
-python -m bwp_optimizer.run_campaign --config configs/campaign.json
+python -m bwp_optimizer.run_campaign --config configs/campaign.json --jobs 2
+python -m bwp_optimizer.analysis
 python -m bwp_optimizer.plot_results
 python -m bwp_optimizer.optimize
 ```
@@ -51,7 +52,22 @@ python -m bwp_optimizer.run_campaign --runs-per-point 1
 ```
 
 Si una campana se interrumpe, `--resume` reutiliza las salidas completas y
-continua sin repetirlas.
+continua sin repetirlas. `analysis` genera la comparacion contra el baseline,
+los intervalos de confianza del 95% y el informe `docs/results-analysis.md`.
+La metodologia de la comparacion 5QI 80/85 se documenta en
+`docs/qos-sensitivity.md`; la malla de particiones y la ablacion de numerologia,
+en `docs/search-space.md`.
+
+El postprocesamiento tambien repite la seleccion sobre veinte pares de umbrales
+SLA y genera `sla_sensitivity.png`. La sensibilidad de escalamiento compara 4,
+6 y 8 UEs con semillas emparejadas y tasas por flujo constantes.
+
+Para preparar la exposicion final se incluyen `docs/presentation-guide.md`,
+`docs/demo-reproducible.md` y `docs/defense-qa.md`.
+
+`--jobs 2` ejecuta dos puntos independientes en paralelo. Es la configuracion
+validada para este equipo; aumentar el valor consume mas CPU y memoria y no es
+necesario para reproducir los resultados.
 
 El primer comando descarga las versiones compatibles del simulador, genera el
 escenario a partir del ejemplo oficial `cttc-nr-demo`, reemplaza el segundo
@@ -71,15 +87,30 @@ results/             Datos procesados y figuras generadas
 
 ## Alcance actual
 
-La primera iteracion permite comparar un BWP compartido con BWPs separados,
-variar carga, numerologias y particion de espectro, y seleccionar la mejor
-configuracion. Los percentiles P95/P99/P99.9 se estiman con el histograma de
-FlowMonitor usando bins de 0.1 ms; deben presentarse como aproximaciones con esa
-resolucion, no como mediciones continuas exactas.
+El proyecto compara un BWP compartido con BWPs separados, barre cinco
+particiones operativas entre 15/85 y 40/60, varia cuatro niveles de carga y
+aisla el efecto de la numerologia mediante semillas emparejadas. La mejor
+configuracion se selecciona con restricciones URLLC y dominancia de Pareto. Los
+percentiles P95/P99/P99.9 se estiman con el histograma de FlowMonitor usando
+bins de 0.1 ms; deben presentarse como aproximaciones con esa resolucion, no
+como mediciones continuas exactas.
+
+La configuracion recomendada es 20/80 con mu=2 para URLLC y mu=1 para eMBB.
+Frente al baseline, reduce el P99 URLLC entre 35.5% y 36.7%; la comparacion
+pareada confirma que esa reduccion es concluyente en las cuatro cargas. No se
+afirma una ganancia concluyente de throughput eMBB porque sus IC95 incluyen
+cero.
+
+La busqueda principal usa 5QI 80 y un SLA experimental de 5 ms/99% como proxy
+de trafico URLLC. 3GPP clasifica 5QI 80 como low-latency eMBB, por lo que el
+proyecto incorpora una sensibilidad controlada con 5QI 85 Delay-Critical GBR.
+Esta comparacion permite separar el efecto del perfil QoS del efecto de aislar
+los servicios mediante BWPs; ninguno de los dos casos debe presentarse como una
+certificacion URLLC extremo a extremo.
 
 ## Reproducibilidad
 
 Las versiones del simulador estan fijadas en `scripts/bootstrap_5g_lena.sh`. Los
 resultados finales deben generarse con varias corridas y reportar media,
-desviacion y parametros completos. No se versionan binarios ni resultados
+desviacion, IC95 y parametros completos. No se versionan binarios ni resultados
 masivos porque pueden regenerarse.

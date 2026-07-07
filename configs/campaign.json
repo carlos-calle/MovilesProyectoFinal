@@ -8,41 +8,144 @@
     "urllc_packet_bytes": 100,
     "embb_packet_bytes": 1252,
     "urllc_packets_per_second": 6000,
-    "embb_packets_per_second": [4000, 8000, 12000],
+    "scheduler": "NrMacSchedulerTdmaRR",
+    "embb_packets_per_second": [4000, 8000, 10000, 12000],
     "runs": [1, 2, 3]
   },
   "configurations": [
     {
       "name": "shared_mu1",
+      "study": "bwp_search",
       "mode": "shared",
+      "urllc_five_qi": 80,
       "urllc_share_percent": 100,
       "urllc_numerology": 1,
-      "embb_numerology": 1
+      "embb_numerology": 1,
+      "runs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     },
     {
       "name": "split_20_80",
+      "study": "bwp_search",
       "mode": "split",
+      "urllc_five_qi": 80,
       "urllc_share_percent": 20,
       "urllc_numerology": 2,
-      "embb_numerology": 1
+      "embb_numerology": 1,
+      "runs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     },
     {
       "name": "split_30_70",
+      "study": "bwp_search",
       "mode": "split",
+      "urllc_five_qi": 80,
       "urllc_share_percent": 30,
       "urllc_numerology": 2,
       "embb_numerology": 1
     },
     {
       "name": "split_40_60",
+      "study": "bwp_search",
       "mode": "split",
+      "urllc_five_qi": 80,
       "urllc_share_percent": 40,
       "urllc_numerology": 2,
       "embb_numerology": 1
+    },
+    {
+      "name": "split_15_85",
+      "study": "bwp_search",
+      "mode": "split",
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 15,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_25_75",
+      "study": "bwp_search",
+      "mode": "split",
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 25,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_20_80_mu1",
+      "study": "numerology_ablation",
+      "mode": "split",
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 20,
+      "urllc_numerology": 1,
+      "embb_numerology": 1,
+      "runs": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    },
+    {
+      "name": "shared_mu1_ue4",
+      "study": "ue_sensitivity",
+      "mode": "shared",
+      "ue_per_gnb": 4,
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 100,
+      "urllc_numerology": 1,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_20_80_ue4",
+      "study": "ue_sensitivity",
+      "mode": "split",
+      "ue_per_gnb": 4,
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 20,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    },
+    {
+      "name": "shared_mu1_ue8",
+      "study": "ue_sensitivity",
+      "mode": "shared",
+      "ue_per_gnb": 8,
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 100,
+      "urllc_numerology": 1,
+      "embb_numerology": 1
+    },
+    {
+      "name": "split_20_80_ue8",
+      "study": "ue_sensitivity",
+      "mode": "split",
+      "ue_per_gnb": 8,
+      "urllc_five_qi": 80,
+      "urllc_share_percent": 20,
+      "urllc_numerology": 2,
+      "embb_numerology": 1
+    },
+    {
+      "name": "shared_mu1_q85",
+      "study": "qos_sensitivity",
+      "mode": "shared",
+      "urllc_five_qi": 85,
+      "urllc_share_percent": 100,
+      "urllc_numerology": 1,
+      "embb_numerology": 1,
+      "embb_packets_per_second": [4000, 10000, 12000]
+    },
+    {
+      "name": "split_20_80_q85",
+      "study": "qos_sensitivity",
+      "mode": "split",
+      "urllc_five_qi": 85,
+      "urllc_share_percent": 20,
+      "urllc_numerology": 2,
+      "embb_numerology": 1,
+      "embb_packets_per_second": [4000, 10000, 12000]
     }
   ],
   "optimization": {
     "max_urllc_p99_delay_ms": 5.0,
     "min_urllc_delivery_ratio": 0.99
+  },
+  "sla_sensitivity": {
+    "p99_thresholds_ms": [1.5, 1.75, 2.0, 3.0, 5.0],
+    "delivery_thresholds": [0.99, 0.995, 0.998, 0.999]
   }
 }
